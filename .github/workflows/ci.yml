@@ -79,7 +79,9 @@ jobs:
 
   msvc:
     name: MSVC (Windows, Release)
-    runs-on: windows-latest
+    # Pinned image: the generator below needs Visual Studio 2022, which the
+    # windows-latest image no longer provides.
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
       - name: Configure
