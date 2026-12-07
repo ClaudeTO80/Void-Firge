@@ -62,10 +62,14 @@ the note states how each was verified.
 
 ## Open
 
+
 - [ ] Run the Doxygen target and fix any warnings.
+- [ ] Add a numerical check of the chain-rule gradients through the public API.
+
+## Closed after CI
+
 - [x] Run the MinGW-w64 tests: they pass in CI (Wine does not start in the development sandbox).
 - [x] Check the Windows path of the file exchange: `MoveFileExW` compiles and its test passes in the MinGW-w64 and MSVC CI jobs.
-- [ ] Add a numerical check of the chain-rule gradients through the public API.
 
 ## Out of scope for now
 
