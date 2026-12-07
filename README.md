@@ -8,6 +8,13 @@ format and maps results back to persistent IDs.
 
 **Status:** version 0.1.0, experimental. The API may change before 1.0.
 
+**Language:** C++17. It is kept deliberately so that consumers on C++17
+toolchains can use the library without changes.
+
+**Verified platforms:** Linux with GCC 13 (Debug, Release, and
+AddressSanitizer/UBSan). Clang is configured in CI but was not run locally. The Windows file-exchange path and the macOS and
+Windows CI jobs are written but not yet run.
+
 ## Features
 
 - Versioned data contract (`simp::data`): mesh, materials, design domain,
@@ -19,7 +26,8 @@ format and maps results back to persistent IDs.
   as integer tokens; duplicate keys, excessive nesting and non-finite numbers
   are rejected.
 - Typed file exchange (problem, request, evaluation, result, checkpoint) with a
-  size limit on reads and temporary-file-plus-rename writes.
+  size limit on reads and atomic replacement on writes. A failed write leaves
+  the previous file intact.
 - SIMP optimizer: penalized stiffness interpolation, density bounds, move
   limits, a global volume-fraction constraint, centroid-distance sensitivity
   filter (spatial hash) and an optional density filter.
@@ -55,12 +63,18 @@ Options:
 |---|---|---|
 | `VOIDFORGE_BUILD_TESTS` | `ON` | Build and register the test executables |
 | `VOIDFORGE_BUILD_EXAMPLES` | `ON` | Build the examples |
+| `VOIDFORGE_BUILD_DOCS` | `OFF` | Build the Doxygen reference (requires Doxygen) |
+
+Presets are available: `cmake --preset debug`, `release` or `sanitize`, then
+`cmake --build --preset <name>` and `ctest --preset <name>`.
 
 ## Install and use from CMake
 
 ```sh
-cmake --install build --prefix /path/to/prefix
+cmake --install build --config Release --prefix /path/to/prefix
 ```
+
+`--config` is needed with multi-config generators such as Visual Studio.
 
 ```cmake
 find_package(VoidForge 0.1 CONFIG REQUIRED)
@@ -118,6 +132,7 @@ finite-element solver.
 - `.github/workflows/ci.yml` builds and tests on Linux (GCC, Clang), macOS, and
   Windows (MSVC), and runs the sanitizer preset.
 - `-DVOIDFORGE_BUILD_DOCS=ON` builds the Doxygen reference (`voidforge-docs` target).
+  This target has not been run yet: Doxygen was not available in the development environment.
 
 ## Documentation
 
@@ -125,7 +140,7 @@ finite-element solver.
 - [docs/JSON_TRANSPORT.md](docs/JSON_TRANSPORT.md): JSON envelope and rules
 - [docs/FILE_EXCHANGE.md](docs/FILE_EXCHANGE.md): file operations and atomicity
 - [docs/SIMP_OPTIMIZER.md](docs/SIMP_OPTIMIZER.md): method, solver cycle, filters, limitations
-- [docs/OPTIMIZER_CHECKPOINT.md](docs/OPTIMIZER_CHECKPOINT.md): in-memory checkpoint and restore
+- [docs/OPTIMIZER_CHECKPOINT.md](docs/OPTIMIZER_CHECKPOINT.md): checkpoint and restore, in memory and on disk
 
 ## Limitations
 
@@ -140,6 +155,11 @@ finite-element solver.
 
 See [TODO.md](TODO.md) for the planned work and [CHANGELOG.md](CHANGELOG.md) for
 the release history.
+
+## Contributing
+
+Open work is listed in [TODO.md](TODO.md). Before submitting a change, run
+`ctest --preset debug` and `ctest --preset sanitize`.
 
 ## License
 

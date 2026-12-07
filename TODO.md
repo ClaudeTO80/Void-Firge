@@ -33,10 +33,10 @@ the note states how each was verified.
 - [x] **Doxygen comments.** All public headers in `include/` are documented in English.
       **Not verified:** Doxygen is not installed in this environment, so the
       output was not generated. Run `-DVOIDFORGE_BUILD_DOCS=ON` to check.
-- [x] **Language standard.** Decided to keep C++17. The library promises
-      compatibility with C++17 toolchains, and moving to C++23 would break
-      consumers. Revisit when the minimum toolchain for consumers is C++23.
-      Does not use `std::expected`, which the current design replaces with `DecodeResult`.
+- [x] **Language standard.** Confirmed by the maintainer: C++17. The library
+      promises compatibility with C++17 toolchains, and moving to C++23 would break
+      consumers. `std::expected` is not used; `DecodeResult` plays that role.
+      Revisit only when the minimum consumer toolchain is C++23.
 - [x] **Fuzzing of the JSON parser.** Added a deterministic mutation test (20,000
       documents). It is not libFuzzer. It ran clean under ASan and UBSan.
       (`tests/test_json_fuzz.cpp`)
