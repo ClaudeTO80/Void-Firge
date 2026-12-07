@@ -66,12 +66,12 @@ jobs:
           publish=false
           if [ "$EVENT" = "push" ]; then
             if [ "$current" != "$previous" ]; then
-              build=true
-              if [ "$tag_exists" -eq 0 ]; then publish=true; fi
               if [ "$tag_exists" -ne 0 ]; then
                 echo "::error::Version ${current} changed but tag ${tag} already exists"
                 exit 1
               fi
+              build=true
+              publish=true
             else
               echo "Version unchanged (${current}); nothing to release."
             fi
@@ -91,54 +91,86 @@ jobs:
           echo "publish=${publish}" >> "$GITHUB_OUTPUT"
           echo "Version ${current}: build=${build} publish=${publish}"
 
-  packages:
+  packages-linux:
     name: Package ${{ matrix.variant }}
     needs: version
     if: needs.version.outputs.build == 'true'
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
           - variant: linux-x86_64-gcc-debug
-            os: ubuntu-latest
             cc: gcc
             cxx: g++
             build_type: Debug
             shared: "OFF"
-            archive: TGZ
           - variant: linux-x86_64-gcc-release
-            os: ubuntu-latest
             cc: gcc
             cxx: g++
             build_type: Release
             shared: "OFF"
-            archive: TGZ
           - variant: linux-x86_64-clang-release
-            os: ubuntu-latest
             cc: clang
             cxx: clang++
             build_type: Release
             shared: "OFF"
-            archive: TGZ
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        env:
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.cxx }}
+        run: >-
+          cmake -S . -B build
+          -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+          -DBUILD_SHARED_LIBS=${{ matrix.shared }}
+          -DVOIDFORGE_BUILD_TESTS=ON
+          -DVOIDFORGE_BUILD_EXAMPLES=OFF
+          -DVOIDFORGE_PACKAGE_VARIANT=${{ matrix.variant }}
+
+      - name: Build
+        run: cmake --build build --config ${{ matrix.build_type }} --parallel
+
+      - name: Test
+        run: ctest --test-dir build -C ${{ matrix.build_type }} --output-on-failure
+
+      - name: Package
+        working-directory: build
+        run: cpack -C ${{ matrix.build_type }} -G TGZ
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.variant }}
+          path: build/VoidForge-*.tar.gz
+          if-no-files-found: error
+
+  packages-windows:
+    name: Package ${{ matrix.variant }}
+    needs: version
+    if: needs.version.outputs.build == 'true'
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
           - variant: windows-x86_64-mingw64-static
-            os: windows-latest
             build_type: Release
             shared: "OFF"
-            archive: ZIP
-            msys: true
             link_flags: "-static-libgcc -static-libstdc++"
           - variant: windows-x86_64-mingw64-shared
-            os: windows-latest
             build_type: Release
             shared: "ON"
-            archive: ZIP
-            msys: true
-    runs-on: ${{ matrix.os }}
+            link_flags: ""
     steps:
       - uses: actions/checkout@v4
 
       - name: Install MSYS2 MINGW64 toolchain
-        if: matrix.msys
         uses: msys2/setup-msys2@v2
         with:
           msystem: MINGW64
@@ -149,43 +181,35 @@ jobs:
             mingw-w64-x86_64-ninja
 
       - name: Configure
-        shell: ${{ matrix.msys && 'msys2 {0}' || 'bash' }}
-        env:
-          CC: ${{ matrix.cc }}
-          CXX: ${{ matrix.cxx }}
         run: >-
-          cmake -S . -B build
-          ${{ matrix.msys && '-G Ninja' || '' }}
+          cmake -S . -B build -G Ninja
           -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
           -DBUILD_SHARED_LIBS=${{ matrix.shared }}
           -DVOIDFORGE_BUILD_TESTS=ON
           -DVOIDFORGE_BUILD_EXAMPLES=OFF
           -DVOIDFORGE_PACKAGE_VARIANT=${{ matrix.variant }}
-          ${{ matrix.link_flags && format('-DCMAKE_EXE_LINKER_FLAGS="{0}"', matrix.link_flags) || '' }}
+          "-DCMAKE_EXE_LINKER_FLAGS=${{ matrix.link_flags }}"
 
       - name: Build
-        shell: ${{ matrix.msys && 'msys2 {0}' || 'bash' }}
         run: cmake --build build --config ${{ matrix.build_type }} --parallel
 
       - name: Test
-        shell: ${{ matrix.msys && 'msys2 {0}' || 'bash' }}
         run: ctest --test-dir build -C ${{ matrix.build_type }} --output-on-failure
 
       - name: Package
-        shell: ${{ matrix.msys && 'msys2 {0}' || 'bash' }}
         working-directory: build
-        run: cpack -C ${{ matrix.build_type }} -G ${{ matrix.archive }}
+        run: cpack -C ${{ matrix.build_type }} -G ZIP
 
       - name: Upload package
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.variant }}
-          path: build/VoidForge-*.${{ matrix.archive == 'ZIP' && 'zip' || 'tar.gz' }}
+          path: build/VoidForge-*.zip
           if-no-files-found: error
 
   publish:
     name: Publish GitHub release
-    needs: [version, packages]
+    needs: [version, packages-linux, packages-windows]
     if: needs.version.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
