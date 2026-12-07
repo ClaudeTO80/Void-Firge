@@ -6,6 +6,16 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (release workflow and packages)
+
+- Release workflow: runs when the version changes on `main`, builds and tests
+  the packages, and publishes `v<version>` with the CHANGELOG section and checksums.
+- Binary packages from CPack: Linux GCC Debug and Release, Linux Clang Release,
+  MinGW-w64 static and MinGW-w64 shared.
+- `voidforge/export.hpp`: symbol export for Windows shared builds, applied to the
+  public API of all three libraries.
+- Install rules for the license, README and CHANGELOG.
+
 ### Fixed
 
 - `writeCheckpoint` rejected every result from a problem with passive elements,

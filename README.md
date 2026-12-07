@@ -11,9 +11,9 @@ format and maps results back to persistent IDs.
 **Language:** C++17. It is kept deliberately so that consumers on C++17
 toolchains can use the library without changes.
 
-**Verified platforms:** Linux with GCC 13 (Debug, Release, and
-AddressSanitizer/UBSan). Clang is configured in CI but was not run locally. The Windows file-exchange path and the macOS and
-Windows CI jobs are written but not yet run.
+**Verified platforms:** the GitHub Actions workflow runs the test suite on Linux
+(GCC and Clang, Debug and Release, AddressSanitizer/UBSan), Windows with
+MinGW-w64 and with MSVC 2022 (Release). All jobs pass. macOS is not in the matrix.
 
 ## Features
 
@@ -124,13 +124,35 @@ the request's problem UID, revision, design revision and iteration.
 A deterministic synthetic example is in `examples/end_to_end.cpp`. It is not a
 finite-element solver.
 
+## Binary packages and releases
+
+`cpack` builds archives with the libraries, headers, CMake package files and the
+documentation. Use `-G TGZ` on Linux and `-G ZIP` on Windows, and set
+`-DVOIDFORGE_PACKAGE_VARIANT=<name>` to label the archive.
+
+The release workflow (`.github/workflows/release.yml`) runs when the version in
+`CMakeLists.txt` or `include/voidforge/version.hpp` changes on `main`. It builds,
+tests and packages:
+
+- `linux-x86_64-gcc-debug`, `linux-x86_64-gcc-release` and `linux-x86_64-clang-release` (static)
+- `windows-x86_64-mingw64-static` (static, with the static C++ runtime)
+- `windows-x86_64-mingw64-shared` (DLLs)
+
+It then creates the GitHub release `v<version>` with the matching CHANGELOG
+section and `SHA256SUMS.txt`. A run started by hand builds the packages without
+publishing unless the `publish` input is set.
+
+Shared builds on Windows use the export macros in `include/voidforge/export.hpp`.
+Consumers define `VOIDFORGE_SHARED` automatically through the installed targets.
+
 ## Tests and tooling
 
 - `ctest` runs contract, JSON, exchange, optimizer, regression, checkpoint round-trip,
   JSON mutation tests and an install-and-build test against an external consumer.
 - `CMakePresets.json` provides `debug`, `release` and `sanitize` (AddressSanitizer and UBSan).
-- `.github/workflows/ci.yml` builds and tests on Linux (GCC, Clang), macOS, and
-  Windows (MSVC), and runs the sanitizer preset.
+- `.github/workflows/ci.yml` runs on every push and on pull requests to `main`.
+  It builds and tests with GCC, Clang, MinGW-w64 (MSYS2), MSVC, and runs the
+  sanitizer preset.
 - `-DVOIDFORGE_BUILD_DOCS=ON` builds the Doxygen reference (`voidforge-docs` target).
   This target has not been run yet: Doxygen was not available in the development environment.
 
@@ -159,7 +181,8 @@ the release history.
 ## Contributing
 
 Open work is listed in [TODO.md](TODO.md). Before submitting a change, run
-`ctest --preset debug` and `ctest --preset sanitize`.
+`ctest --preset debug` and `ctest --preset sanitize`. The CI workflow runs the
+same tests on the full matrix.
 
 ## License
 

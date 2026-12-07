@@ -4,6 +4,8 @@ project(VoidForge VERSION 0.1.0 LANGUAGES CXX)
 option(VOIDFORGE_BUILD_TESTS "Build Void Forge tests" ON)
 option(VOIDFORGE_BUILD_EXAMPLES "Build examples" ON)
 option(VOIDFORGE_BUILD_DOCS "Build the Doxygen API reference (target: voidforge-docs)" OFF)
+# Label used in package file names, for example "linux-gcc-release". Set by the release workflow.
+set(VOIDFORGE_PACKAGE_VARIANT "" CACHE STRING "Suffix for package file names")
 
 add_library(voidforge-data-contract src/validation.cpp src/evaluator.cpp)
 add_library(voidforge-optimization src/optimization/optimizer.cpp)
@@ -34,6 +36,17 @@ target_include_directories(voidforge-json PUBLIC
 target_link_libraries(voidforge-json PUBLIC VoidForge::data-contract)
 set_target_properties(voidforge-json PROPERTIES
   CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON EXPORT_NAME json)
+
+# Export macros: each library exports its own API while it is compiled. Shared
+# builds mark consumers with VOIDFORGE_SHARED so they import the symbols.
+target_compile_definitions(voidforge-data-contract PRIVATE VOIDFORGE_DATA_CONTRACT_BUILDING)
+target_compile_definitions(voidforge-json PRIVATE VOIDFORGE_JSON_BUILDING)
+target_compile_definitions(voidforge-optimization PRIVATE VOIDFORGE_OPTIMIZATION_BUILDING)
+if(BUILD_SHARED_LIBS)
+  foreach(target voidforge-data-contract voidforge-json voidforge-optimization)
+    target_compile_definitions(${target} PUBLIC VOIDFORGE_SHARED)
+  endforeach()
+endif()
 
 foreach(target voidforge-data-contract voidforge-json voidforge-optimization)
   if(MSVC)
@@ -127,6 +140,8 @@ install(TARGETS voidforge-data-contract voidforge-json voidforge-optimization EX
   LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
   RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+install(FILES LICENSE README.md CHANGELOG.md
+  DESTINATION ${CMAKE_INSTALL_DOCDIR})
 install(EXPORT VoidForgeTargets NAMESPACE VoidForge:: DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/VoidForge)
 include(CMakePackageConfigHelpers)
 configure_package_config_file(cmake/VoidForgeConfig.cmake.in
@@ -138,3 +153,21 @@ install(FILES
   ${CMAKE_CURRENT_BINARY_DIR}/VoidForgeConfig.cmake
   ${CMAKE_CURRENT_BINARY_DIR}/VoidForgeConfigVersion.cmake
   DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/VoidForge)
+
+# Binary packages: `cmake --build build --config Release && cpack -C Release -G ZIP|TGZ`.
+set(CPACK_PACKAGE_NAME "VoidForge")
+set(CPACK_PACKAGE_VENDOR "ClaudeTO80")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Solver-independent topology optimization library (SIMP/OC)")
+set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+set(CPACK_PACKAGE_VERSION_MAJOR "${PROJECT_VERSION_MAJOR}")
+set(CPACK_PACKAGE_VERSION_MINOR "${PROJECT_VERSION_MINOR}")
+set(CPACK_PACKAGE_VERSION_PATCH "${PROJECT_VERSION_PATCH}")
+set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
+set(CPACK_RESOURCE_FILE_README "${CMAKE_CURRENT_SOURCE_DIR}/README.md")
+set(CPACK_STRIP_FILES OFF)
+if(VOIDFORGE_PACKAGE_VARIANT)
+  set(CPACK_PACKAGE_FILE_NAME "VoidForge-${PROJECT_VERSION}-${VOIDFORGE_PACKAGE_VARIANT}")
+else()
+  set(CPACK_PACKAGE_FILE_NAME "VoidForge-${PROJECT_VERSION}")
+endif()
+include(CPack)

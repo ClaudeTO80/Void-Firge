@@ -3,6 +3,7 @@
 
 #pragma once
 #include "simp/data/validation.hpp"
+#include "voidforge/export.hpp"
 #include <string>
 #include <utility>
 
@@ -49,7 +50,7 @@ struct EvaluationExchange {
 /// @param request The request to send.
 /// @param problem The problem the request belongs to.
 /// @return The exchange outcome.
-EvaluationExchange evaluateChecked(IFEMEvaluator& evaluator,
+VOIDFORGE_DATA_API EvaluationExchange evaluateChecked(IFEMEvaluator& evaluator,
                                    const EvaluationRequest& request,
                                    const OptimizationProblem& problem);
 
@@ -58,7 +59,7 @@ EvaluationExchange evaluateChecked(IFEMEvaluator& evaluator,
 /// Does not own either object: both must outlive the session. The session must be
 /// initialized before evaluation, and it is invalidated when a different problem
 /// identity or revision is supplied.
-class EvaluatorSession {
+class VOIDFORGE_DATA_API EvaluatorSession {
 public:
     /// @param evaluator The evaluator to drive. Must outlive the session.
     explicit EvaluatorSession(IFEMEvaluator& evaluator) noexcept : evaluator_(&evaluator) {}

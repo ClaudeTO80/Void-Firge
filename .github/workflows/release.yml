@@ -1,0 +1,247 @@
+# Release workflow for Void Forge.
+#
+# Runs when the version changes on main: a push that modifies CMakeLists.txt or
+# include/voidforge/version.hpp and changes the project version. It can also be
+# started by hand. Packages are built and tested in every configuration below.
+# The GitHub release is created only when the version changed on main, or when
+# the manual run sets "publish". A tag that already exists stops the publish.
+
+name: release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - CMakeLists.txt
+      - include/voidforge/version.hpp
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Create the GitHub release. Leave unchecked to build and upload artifacts only."
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Detect version change
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.detect.outputs.version }}
+      build: ${{ steps.detect.outputs.build }}
+      publish: ${{ steps.detect.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: detect
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          WANT_PUBLISH: ${{ inputs.publish }}
+        run: |
+          set -euo pipefail
+          read_version() {
+            sed -n 's/^project(VoidForge VERSION \([0-9.]*\).*/\1/p' "$1"
+          }
+          current=$(read_version CMakeLists.txt)
+          if [ -z "$current" ]; then
+            echo "::error::Cannot read the project version from CMakeLists.txt"
+            exit 1
+          fi
+          previous=""
+          if git rev-parse --verify -q HEAD~1 >/dev/null; then
+            previous=$(git show HEAD~1:CMakeLists.txt | sed -n 's/^project(VoidForge VERSION \([0-9.]*\).*/\1/p')
+          fi
+          tag="v${current}"
+          tag_exists=$(git ls-remote --tags origin "refs/tags/${tag}" | wc -l)
+
+          build=false
+          publish=false
+          if [ "$EVENT" = "push" ]; then
+            if [ "$current" != "$previous" ]; then
+              if [ "$tag_exists" -ne 0 ]; then
+                echo "::error::Version ${current} changed but tag ${tag} already exists"
+                exit 1
+              fi
+              build=true
+              publish=true
+            else
+              echo "Version unchanged (${current}); nothing to release."
+            fi
+          else
+            build=true
+            if [ "$WANT_PUBLISH" = "true" ]; then
+              if [ "$tag_exists" -ne 0 ]; then
+                echo "::error::Tag ${tag} already exists; refusing to publish"
+                exit 1
+              fi
+              publish=true
+            fi
+          fi
+
+          echo "version=${current}" >> "$GITHUB_OUTPUT"
+          echo "build=${build}" >> "$GITHUB_OUTPUT"
+          echo "publish=${publish}" >> "$GITHUB_OUTPUT"
+          echo "Version ${current}: build=${build} publish=${publish}"
+
+  packages-linux:
+    name: Package ${{ matrix.variant }}
+    needs: version
+    if: needs.version.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: linux-x86_64-gcc-debug
+            cc: gcc
+            cxx: g++
+            build_type: Debug
+            shared: "OFF"
+          - variant: linux-x86_64-gcc-release
+            cc: gcc
+            cxx: g++
+            build_type: Release
+            shared: "OFF"
+          - variant: linux-x86_64-clang-release
+            cc: clang
+            cxx: clang++
+            build_type: Release
+            shared: "OFF"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        env:
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.cxx }}
+        run: >-
+          cmake -S . -B build
+          -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+          -DBUILD_SHARED_LIBS=${{ matrix.shared }}
+          -DVOIDFORGE_BUILD_TESTS=ON
+          -DVOIDFORGE_BUILD_EXAMPLES=OFF
+          -DVOIDFORGE_PACKAGE_VARIANT=${{ matrix.variant }}
+
+      - name: Build
+        run: cmake --build build --config ${{ matrix.build_type }} --parallel
+
+      - name: Test
+        run: ctest --test-dir build -C ${{ matrix.build_type }} --output-on-failure
+
+      - name: Package
+        working-directory: build
+        run: cpack -C ${{ matrix.build_type }} -G TGZ
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.variant }}
+          path: build/VoidForge-*.tar.gz
+          if-no-files-found: error
+
+  packages-windows:
+    name: Package ${{ matrix.variant }}
+    needs: version
+    if: needs.version.outputs.build == 'true'
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: windows-x86_64-mingw64-static
+            build_type: Release
+            shared: "OFF"
+            link_flags: "-static-libgcc -static-libstdc++"
+          - variant: windows-x86_64-mingw64-shared
+            build_type: Release
+            shared: "ON"
+            link_flags: ""
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MSYS2 MINGW64 toolchain
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+
+      - name: Configure
+        run: >-
+          cmake -S . -B build -G Ninja
+          -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+          -DBUILD_SHARED_LIBS=${{ matrix.shared }}
+          -DVOIDFORGE_BUILD_TESTS=ON
+          -DVOIDFORGE_BUILD_EXAMPLES=OFF
+          -DVOIDFORGE_PACKAGE_VARIANT=${{ matrix.variant }}
+          "-DCMAKE_EXE_LINKER_FLAGS=${{ matrix.link_flags }}"
+
+      - name: Build
+        run: cmake --build build --config ${{ matrix.build_type }} --parallel
+
+      - name: Test
+        run: ctest --test-dir build -C ${{ matrix.build_type }} --output-on-failure
+
+      - name: Package
+        working-directory: build
+        run: cpack -C ${{ matrix.build_type }} -G ZIP
+
+      - name: Upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.variant }}
+          path: build/VoidForge-*.zip
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub release
+    needs: [version, packages-linux, packages-windows]
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download packages
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum VoidForge-* > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - name: Release notes from CHANGELOG
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          awk -v v="$VERSION" '$0 ~ "^## \\[" v "\\]" {p=1; next} /^## \[/ {p=0} p' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then
+            echo "No CHANGELOG section for ${VERSION}; see CHANGELOG.md." > notes.md
+          fi
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          gh release create "v${VERSION}" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "Void Forge ${VERSION}" \
+            --notes-file notes.md
