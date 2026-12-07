@@ -11,9 +11,9 @@ format and maps results back to persistent IDs.
 **Language:** C++17. It is kept deliberately so that consumers on C++17
 toolchains can use the library without changes.
 
-**Verified platforms:** Linux with GCC 13 (Debug, Release, and
-AddressSanitizer/UBSan). Clang is configured in CI but was not run locally. The Windows file-exchange path and the macOS and
-Windows CI jobs are written but not yet run.
+**Verified platforms:** Linux with GCC 13 and Clang 18 (Debug and Release),
+and GCC with AddressSanitizer/UBSan. The MinGW-w64 build cross-compiles without
+warnings, but its tests were not run. The CI workflow runs the matrix on GitHub.
 
 ## Features
 
@@ -129,8 +129,9 @@ finite-element solver.
 - `ctest` runs contract, JSON, exchange, optimizer, regression, checkpoint round-trip,
   JSON mutation tests and an install-and-build test against an external consumer.
 - `CMakePresets.json` provides `debug`, `release` and `sanitize` (AddressSanitizer and UBSan).
-- `.github/workflows/ci.yml` builds and tests on Linux (GCC, Clang), macOS, and
-  Windows (MSVC), and runs the sanitizer preset.
+- `.github/workflows/ci.yml` runs on every push and on pull requests to `main`.
+  It builds and tests with GCC, Clang, MinGW-w64 (MSYS2), MSVC, and runs the
+  sanitizer preset.
 - `-DVOIDFORGE_BUILD_DOCS=ON` builds the Doxygen reference (`voidforge-docs` target).
   This target has not been run yet: Doxygen was not available in the development environment.
 
@@ -159,7 +160,8 @@ the release history.
 ## Contributing
 
 Open work is listed in [TODO.md](TODO.md). Before submitting a change, run
-`ctest --preset debug` and `ctest --preset sanitize`.
+`ctest --preset debug` and `ctest --preset sanitize`. The CI workflow runs the
+same tests on the full matrix.
 
 ## License
 

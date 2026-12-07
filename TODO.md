@@ -45,8 +45,10 @@ the note states how each was verified.
 
 - [x] Validation of empty connectivity was already present in `validate()`.
       Centroid division is therefore safe.
-- [x] CI workflow for GCC, Clang, macOS and MSVC, plus a sanitizer job.
-      **Not run:** the workflow is validated as YAML only. Its first run on GitHub will be the real test.
+- [x] CI workflow on push and on pull requests to `main`: GCC, Clang, MinGW-w64
+      (MSYS2), MSVC, and a sanitizer job. The workflow is valid YAML and the
+      MinGW-w64 build cross-compiles here without warnings.
+      **Open:** its first run on GitHub will be the real test; see the Open section.
 - [x] Installed-consumer test that runs `find_package` from a separate project.
       (`tests/consumer`, `cmake/InstallConsumerTest.cmake`)
 - [x] `CMakePresets.json` with `debug`, `release` and `sanitize`.
@@ -61,7 +63,8 @@ the note states how each was verified.
 ## Open
 
 - [ ] Run the Doxygen target and fix any warnings.
-- [ ] Run the CI workflow on GitHub and check the Windows and macOS jobs.
+- [ ] Check the first GitHub run of the CI workflow, especially the MinGW-w64 and MSVC jobs.
+- [ ] Run the MinGW-w64 tests. Wine does not start in the development sandbox.
 - [ ] Add a numerical check of the chain-rule gradients through the public API.
 
 ## Out of scope for now

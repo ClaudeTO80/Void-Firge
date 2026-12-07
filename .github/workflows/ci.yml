@@ -1,50 +1,103 @@
+# Continuous integration for Void Forge.
+#
+# Runs on every push and on every pull request targeting main. A push to main
+# (including the merge of a pull request) runs the same jobs again.
+
 name: ci
 
 on:
   push:
   pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build-and-test:
-    name: ${{ matrix.os }} / ${{ matrix.compiler }} / ${{ matrix.build_type }}
-    runs-on: ${{ matrix.os }}
+  gcc:
+    name: GCC (Linux, ${{ matrix.build_type }})
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: ubuntu-latest, compiler: gcc,   cxx: g++,     build_type: Debug }
-          - { os: ubuntu-latest, compiler: gcc,   cxx: g++,     build_type: Release }
-          - { os: ubuntu-latest, compiler: clang, cxx: clang++, build_type: Debug }
-          - { os: ubuntu-latest, compiler: clang, cxx: clang++, build_type: Release }
-          - { os: macos-latest,  compiler: clang, cxx: clang++, build_type: Release }
-          - { os: windows-latest, compiler: msvc, cxx: cl,      build_type: Release }
+        build_type: [Debug, Release]
+    env:
+      CC: gcc
+      CXX: g++
     steps:
       - uses: actions/checkout@v4
-
-      - name: Configure (POSIX)
-        if: runner.os != 'Windows'
-        env:
-          CXX: ${{ matrix.cxx }}
+      - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DVOIDFORGE_BUILD_TESTS=ON
-
-      - name: Configure (Windows)
-        if: runner.os == 'Windows'
-        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DVOIDFORGE_BUILD_TESTS=ON
-
       - name: Build
-        run: cmake --build build --config ${{ matrix.build_type }} --parallel
-
+        run: cmake --build build --parallel
       - name: Test
-        run: ctest --test-dir build -C ${{ matrix.build_type }} --output-on-failure
+        run: ctest --test-dir build --output-on-failure
+
+  clang:
+    name: Clang (Linux, ${{ matrix.build_type }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        build_type: [Debug, Release]
+    env:
+      CC: clang
+      CXX: clang++
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DVOIDFORGE_BUILD_TESTS=ON
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  mingw64:
+    name: MinGW-w64 (Windows, MSYS2 MINGW64, Release)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DVOIDFORGE_BUILD_TESTS=ON
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  msvc:
+    name: MSVC (Windows, Release)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DVOIDFORGE_BUILD_TESTS=ON
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
 
   sanitizers:
-    name: ubuntu-latest / clang / ASan + UBSan
+    name: Clang (Linux, AddressSanitizer and UBSan)
     runs-on: ubuntu-latest
+    env:
+      CC: clang
+      CXX: clang++
     steps:
       - uses: actions/checkout@v4
       - name: Configure and build
-        env:
-          CXX: clang++
         run: |
           cmake --preset sanitize
           cmake --build --preset sanitize --parallel
