@@ -1,6 +1,13 @@
 #include <voidforge/json/exchange.hpp>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 #include <fstream>
 #include <iterator>
+#include <string>
 #include <system_error>
 
 namespace voidforge::json {
@@ -19,16 +26,31 @@ FileOperationResult writeText(const std::filesystem::path& path, const std::stri
             out.flush();
             if (!out) { result.error = "failed while writing temporary output file"; out.close(); std::filesystem::remove(temporary); return result; }
         }
+#ifdef _WIN32
+        // Replace atomically when possible. MOVEFILE_WRITE_THROUGH flushes the
+        // rename to disk before returning. Nothing is deleted beforehand, so a
+        // failed commit leaves the previous destination intact.
+        const bool committed = MoveFileExW(temporary.c_str(), path.c_str(),
+                                           MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+        if (!committed) {
+            result.error = "cannot commit output file (MoveFileExW failed, error " +
+                           std::to_string(GetLastError()) + ")";
+            std::error_code ignored;
+            std::filesystem::remove(temporary, ignored);
+            return result;
+        }
+#else
+        // POSIX rename() replaces the destination atomically. No pre-delete is
+        // needed, and a failure must not remove the existing file.
         std::error_code ec;
         std::filesystem::rename(temporary, path, ec);
         if (ec) {
-            // Windows does not replace an existing destination with rename.
-            std::error_code removeError;
-            std::filesystem::remove(path, removeError);
-            ec.clear();
-            std::filesystem::rename(temporary, path, ec);
+            result.error = "cannot commit output file: " + ec.message();
+            std::error_code ignored;
+            std::filesystem::remove(temporary, ignored);
+            return result;
         }
-        if (ec) { result.error = "cannot commit output file: " + ec.message(); std::filesystem::remove(temporary); return result; }
+#endif
         result.successful = true;
     } catch (const std::exception& e) {
         result.error = e.what();

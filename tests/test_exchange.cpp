@@ -58,6 +58,17 @@ int main() {
     assert(!rejected && rejected.error.find("different problem") != std::string::npos);
     auto tooSmall = voidforge::json::readProblemFile(problemPath, 2);
     assert(!tooSmall && tooSmall.error.find("size limit") != std::string::npos);
+    // A destination that is an empty directory must not be deleted by a failed write.
+    const auto directoryTarget = root / "directory-target";
+    fs::create_directories(directoryTarget);
+    const auto directoryWrite = voidforge::json::writeProblemFile(directoryTarget, problem);
+    assert(!directoryWrite.successful);
+    assert(fs::is_directory(directoryTarget));
+    assert(!fs::exists(fs::path(directoryTarget).concat(".tmp")));
+
+    // Overwriting an existing file replaces it and leaves no temporary behind.
+    assert(voidforge::json::writeProblemFile(problemPath, problem));
+    assert(!fs::exists(fs::path(problemPath).concat(".tmp")));
     fs::remove_all(root);
     return 0;
 }
