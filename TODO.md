@@ -46,9 +46,9 @@ the note states how each was verified.
 - [x] Validation of empty connectivity was already present in `validate()`.
       Centroid division is therefore safe.
 - [x] CI workflow on push and on pull requests to `main`: GCC, Clang, MinGW-w64
-      (MSYS2), MSVC, and a sanitizer job. The workflow is valid YAML and the
-      MinGW-w64 build cross-compiles here without warnings.
-      **Open:** its first run on GitHub will be the real test; see the Open section.
+      (MSYS2), MSVC, and a sanitizer job. All seven jobs pass on GitHub.
+      The first run found that `windows-latest` has no Visual Studio 2022; the
+      MSVC job is pinned to `windows-2022`.
 - [x] Installed-consumer test that runs `find_package` from a separate project.
       (`tests/consumer`, `cmake/InstallConsumerTest.cmake`)
 - [x] `CMakePresets.json` with `debug`, `release` and `sanitize`.
@@ -63,8 +63,8 @@ the note states how each was verified.
 ## Open
 
 - [ ] Run the Doxygen target and fix any warnings.
-- [ ] Check the first GitHub run of the CI workflow, especially the MinGW-w64 and MSVC jobs.
-- [ ] Run the MinGW-w64 tests. Wine does not start in the development sandbox.
+- [x] Run the MinGW-w64 tests: they pass in CI (Wine does not start in the development sandbox).
+- [x] Check the Windows path of the file exchange: `MoveFileExW` compiles and its test passes in the MinGW-w64 and MSVC CI jobs.
 - [ ] Add a numerical check of the chain-rule gradients through the public API.
 
 ## Out of scope for now

@@ -11,9 +11,9 @@ format and maps results back to persistent IDs.
 **Language:** C++17. It is kept deliberately so that consumers on C++17
 toolchains can use the library without changes.
 
-**Verified platforms:** Linux with GCC 13 and Clang 18 (Debug and Release),
-and GCC with AddressSanitizer/UBSan. The MinGW-w64 build cross-compiles without
-warnings, but its tests were not run. The CI workflow runs the matrix on GitHub.
+**Verified platforms:** the GitHub Actions workflow runs the test suite on Linux
+(GCC and Clang, Debug and Release, AddressSanitizer/UBSan), Windows with
+MinGW-w64 and with MSVC 2022 (Release). All jobs pass. macOS is not in the matrix.
 
 ## Features
 
