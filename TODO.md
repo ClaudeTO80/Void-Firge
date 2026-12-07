@@ -62,6 +62,11 @@ the note states how each was verified.
 
 ## Open
 
+- [ ] Publish the first GitHub release (`v0.1.0`). The release workflow runs only
+      on a version change, so run it by hand with `publish` set. Do this only when confirmed.
+- [ ] MSVC shared build is not in CI. Add a job with `-DBUILD_SHARED_LIBS=ON` to check the export macros.
+- [ ] Run the MinGW-w64 shared package with a consumer program.
+
 
 - [ ] Run the Doxygen target and fix any warnings.
 - [ ] Add a numerical check of the chain-rule gradients through the public API.

@@ -124,6 +124,27 @@ the request's problem UID, revision, design revision and iteration.
 A deterministic synthetic example is in `examples/end_to_end.cpp`. It is not a
 finite-element solver.
 
+## Binary packages and releases
+
+`cpack` builds archives with the libraries, headers, CMake package files and the
+documentation. Use `-G TGZ` on Linux and `-G ZIP` on Windows, and set
+`-DVOIDFORGE_PACKAGE_VARIANT=<name>` to label the archive.
+
+The release workflow (`.github/workflows/release.yml`) runs when the version in
+`CMakeLists.txt` or `include/voidforge/version.hpp` changes on `main`. It builds,
+tests and packages:
+
+- `linux-x86_64-gcc-debug`, `linux-x86_64-gcc-release` and `linux-x86_64-clang-release` (static)
+- `windows-x86_64-mingw64-static` (static, with the static C++ runtime)
+- `windows-x86_64-mingw64-shared` (DLLs)
+
+It then creates the GitHub release `v<version>` with the matching CHANGELOG
+section and `SHA256SUMS.txt`. A run started by hand builds the packages without
+publishing unless the `publish` input is set.
+
+Shared builds on Windows use the export macros in `include/voidforge/export.hpp`.
+Consumers define `VOIDFORGE_SHARED` automatically through the installed targets.
+
 ## Tests and tooling
 
 - `ctest` runs contract, JSON, exchange, optimizer, regression, checkpoint round-trip,
