@@ -4,11 +4,58 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- `writeCheckpoint` rejected every result from a problem with passive elements,
+  because the result listed passive IDs. Results now list design elements only,
+  as the contract requires. Checkpoints written by 0.1.0 with passive elements
+  were never valid and need to be regenerated.
+- File exchange no longer deletes the destination when `rename` fails. On POSIX
+  `rename` replaces the file atomically. On Windows `MoveFileExW` is used with
+  `MOVEFILE_REPLACE_EXISTING`. Writing to a path that is a directory now fails
+  without deleting it.
+- The density filter cost was O(n³) per update, from a linear element lookup
+  inside a quadratic loop. Filter neighbourhoods are now computed once in
+  `initialize()`. Measured update times, before and after:
+  - 400 elements with density filter: 544 ms → 2.4 ms;
+  - 900 elements with density filter: 3.25 s → 5.4 ms;
+  - 14,400 elements, sensitivity filter: 219 ms → 19 ms.
+- Numerical results match the previous implementation within 1.6·10⁻¹⁵ on the
+  tested meshes.
+
+### Changed
+
+- `update()` refuses further steps once the status is `Converged`, `MaxIterations`,
+  `Failed` or `Cancelled`. Before, it silently continued.
+- `OptimizationResult::densities` contains design elements only, in mesh order.
+  Before, it listed all elements in unordered-map order after `initialize()`.
+- `restore()` builds the candidate state in a separate object, so a failed
+  restore cannot change the optimizer.
+- `effectiveYoungModulus()` computes the physical density of one element rather
+  than the whole mesh.
+
+### Added
+
+- `checkpointFromResult(problem, result)` rebuilds an `OptimizerCheckpoint` from a
+  persisted result, which makes checkpoints resumable from files.
+- Regression tests against reference densities from the previous implementation,
+  a brute-force check of the density-filter forward operator, the terminal-status
+  guard, and the non-indexable-coordinate fallback.
+- Checkpoint round-trip test through JSON files, including passive elements.
+- Deterministic JSON mutation test (20,000 documents), intended to run under sanitizers.
+- Install-and-build test that builds an external consumer with `find_package`.
+- `CMakePresets.json` with `debug`, `release` and `sanitize` presets.
+- GitHub Actions workflow for Linux (GCC, Clang), macOS, Windows (MSVC) and sanitizers.
+- Doxygen comments on all public headers and an optional `voidforge-docs` target.
+- `.gitignore` for the build directory.
+
 ## [0.1.0] - 2026-12-07
 
 First versioned release of Void Forge. It consolidates the development
-iterations that were previously developed as internal versions 0.7.0 to 0.11.0; the
-version number has been reset to start the public history at 0.1.0.
+iterations that were previously developed as internal versions 0.7.0 to 0.11.0;
+the version number has been reset to start the public history at 0.1.0.
 
 ### Added
 
@@ -35,8 +82,4 @@ version number has been reset to start the public history at 0.1.0.
 
 ### Known issues
 
-- The density filter costs O(n³) per update in the current implementation.
-  See [TODO.md](TODO.md).
-- On platforms where `rename` cannot replace an existing file, the file exchange
-  falls back to remove-then-rename. The fallback currently applies to any
-  `rename` failure, not only on Windows.
+- See the Unreleased section above for the fixes that followed this release.

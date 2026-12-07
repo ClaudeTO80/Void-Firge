@@ -1,21 +1,28 @@
 # SIMP optimizer
 
-`VoidForge::optimization` provides the first density-based SIMP optimizer. It is
-independent of FEM solvers and consumes the public data contract in
-`<simp/data/contract.hpp>`.
+`VoidForge::optimization` provides a density-based SIMP optimizer with Optimality
+Criteria (OC). It is independent of FEM solvers. It consumes the data contract in
+`<simp/data/contract.hpp>` and exposes its API in
+`<voidforge/optimization/optimizer.hpp>`.
 
 ## External solver cycle
 
 1. Construct and validate an `OptimizationProblem`.
 2. Call `SimpOptimizer::initialize(problem)`.
-3. Obtain `optimizer.request()` and pass it to an `IFEMEvaluator` / `EvaluatorSession`.
-4. Return the FEM compliance and one `dCompliance_dDensity` sensitivity for each
-   design element, keyed by persistent `ElementId`.
+3. Obtain `optimizer.request()` and pass it to an `IFEMEvaluator` or `EvaluatorSession`.
+4. Return the FEM compliance and one `dCompliance_dDensity` for each design element,
+   keyed by persistent `ElementId`. Sensitivities are derivatives with respect to the
+   physical densities in the request.
 5. Pass the validated `FEMEvaluation` to `optimizer.update(evaluation)`.
-6. Repeat while `optimizer.result().status == OptimizationStatus::Running`.
+6. Repeat while `update()` reports success and `step.converged` is false.
+
+`update()` does not stop the loop by itself. Once the status is `Converged` or
+`MaxIterations`, further calls are refused with a diagnostic and leave the state
+unchanged. The caller decides when to stop.
 
 The optimizer does not write solver input files. The solver adapter translates
-`EvaluationRequest::elementDensities` to the solver's material/field representation.
+`EvaluationRequest::elementDensities` to the solver's material or field
+representation.
 
 ## Implemented mathematics
 
@@ -23,36 +30,50 @@ SIMP interpolation:
 
 `E(rho) = Emin + rho^p (E0 - Emin)`
 
-The OC update uses compliance sensitivities and the volume constraint, with
-per-iteration move limits and density bounds. A sensitivity filter is applied
-using element-centroid distance and the configured `filterRadius`. With a zero
-radius, filtering is disabled (identity filter).
+The OC update uses the filtered compliance sensitivities and the gradient of the
+volume constraint. It applies per-iteration move limits and density bounds, and
+it finds the OC multiplier by bisection on the physical volume fraction.
 
-Passive-solid and passive-void regions are fixed at the configured upper and
-lower density bounds respectively. Non-design elements remain at the upper
-bound and are excluded from the design-volume constraint.
+Sensitivity filter (Sigmund): `dc_i = sum_j(H_ij rho_j dc_j) / (rho_i sum_j H_ij)`, with
+`H_ij = max(0, r - d_ij)` and `d_ij` the centroid distance. With a zero radius
+filtering is the identity.
+
+Passive-solid elements are fixed at the upper density bound and passive-void
+elements at the lower bound. Non-design elements are fixed at the upper bound and
+excluded from the design-volume constraint.
+
+## Density filter
+
+When `densityFilterEnabled` is true, the density sent to FEM is the row-normalized
+weighted average
+
+`rhoPhysical_i = sum_j(H_ij rhoDesign_j) / sum_j(H_ij)`
+
+The optimizer keeps the unfiltered design variables internally. `result().densities`
+returns them. `EvaluationRequest::elementDensities` carries the physical densities.
+FEM sensitivities are derivatives with respect to the physical densities. The
+optimizer applies the exact chain rule (the transpose of the filter) before the
+sensitivity filter and the OC update. The volume constraint is evaluated on the
+physical densities, and its gradient goes through the same chain rule.
+
+`sensitivityFilterEnabled` controls the sensitivity filter independently. It
+defaults to true whenever the radius is positive, to preserve earlier behaviour.
+
+## Neighbourhood structure and cost
+
+`initialize()` computes the neighbour list of every design element once. It uses a
+uniform spatial hash with cells of width `filterRadius`, so each element is compared
+only with the 27 surrounding cells. Both filters reuse the same lists. Each filter
+application is then linear in the number of neighbour pairs. Very large radii or
+concentrated meshes can still approach quadratic work. When cell coordinates cannot
+be represented safely, the all-pairs search is used.
 
 ## Scope and limitations
 
-- Single compliance objective and one global volume-fraction constraint.
-- OC, not MMA; no stress/displacement constraint aggregation or local volume
-  constraints yet.
-- Sensitivity filtering uses a uniform spatial hash and exact centroid-distance
-  weights. Typical work scales with the number of nearby candidate pairs; very
-  large radii or highly concentrated meshes can still approach quadratic work.
-- If spatial cell coordinates exceed the safe integer range, the filter falls
-  back to the reference all-pairs calculation.
-- OC multiplier bracketing rejects overflow or an unreachable target-volume
-  bracket without mutating the optimizer state.
-- The caller is responsible for ensuring the FEM sensitivities correspond to
-  the exact requested design. The contract checks identity/revisions/IDs, but
-  cannot independently verify solver mathematics.
-- The current `OptimizationResult` checkpoint stores public result data; it is
-  not yet a full restart image of optimizer internals.
-
-
-## Density filtering
-
-When `densityFilterEnabled` is true (independently of `sensitivityFilterEnabled`), the density sent to the FEM evaluator is a row-normalized weighted average of design variables using `max(0, filterRadius - centroidDistance)`. The optimizer's internal variables and result densities remain the unfiltered design variables. FEM must return compliance derivatives with respect to the physical densities in the request; the optimizer applies the density-filter Jacobian transpose before its sensitivity filter and OC update. Density filtering requires `filterRadius > 0`.
-
-The two filter switches are independent. `sensitivityFilterEnabled` defaults to true to preserve the established behaviour for positive `filterRadius`; set it to false to use density filtering without sensitivity filtering.
+- A single compliance objective and one global volume-fraction constraint.
+- OC, not MMA. No stress or displacement constraints and no local volume constraints.
+- The caller must ensure that FEM sensitivities correspond to the exact requested
+  design. The contract checks identities, revisions and IDs but cannot verify solver mathematics.
+- The filter neighbourhood is stored per element. Memory grows with the number of
+  neighbour pairs, roughly O(n k).
+- OC bracketing rejects overflow or an unreachable target volume without changing the state.

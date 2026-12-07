@@ -23,8 +23,8 @@ format and maps results back to persistent IDs.
 - SIMP optimizer: penalized stiffness interpolation, density bounds, move
   limits, a global volume-fraction constraint, centroid-distance sensitivity
   filter (spatial hash) and an optional density filter.
-- In-memory optimizer checkpoint and restore with identity, revision and
-  consistency checks.
+- Optimizer checkpoint and restore, in memory and through JSON result files,
+  with identity, revision and consistency checks.
 
 ## Requirements
 
@@ -110,6 +110,15 @@ the request's problem UID, revision, design revision and iteration.
 A deterministic synthetic example is in `examples/end_to_end.cpp`. It is not a
 finite-element solver.
 
+## Tests and tooling
+
+- `ctest` runs contract, JSON, exchange, optimizer, regression, checkpoint round-trip,
+  JSON mutation tests and an install-and-build test against an external consumer.
+- `CMakePresets.json` provides `debug`, `release` and `sanitize` (AddressSanitizer and UBSan).
+- `.github/workflows/ci.yml` builds and tests on Linux (GCC, Clang), macOS, and
+  Windows (MSVC), and runs the sanitizer preset.
+- `-DVOIDFORGE_BUILD_DOCS=ON` builds the Doxygen reference (`voidforge-docs` target).
+
 ## Documentation
 
 - [docs/DATA_CONTRACT.md](docs/DATA_CONTRACT.md): data model and responsibility boundary
@@ -124,8 +133,10 @@ finite-element solver.
 - OC only; no MMA, no stress or displacement constraints, no local volume constraints.
 - The caller must ensure FEM sensitivities correspond to the requested design.
   The contract checks identity, revisions and IDs but cannot verify solver mathematics.
-- The density filter is O(n²) in the number of design elements.
-- Durable file-based restart of optimizer internals is not implemented.
+- Each filter application costs O(n + k), k being the number of neighbour pairs.
+  Very large radii or concentrated meshes can still approach quadratic work.
+- The optimizer is memoryless, so a checkpoint is a complete restart state.
+  Future optimizers with internal memory need their own versioned state.
 
 See [TODO.md](TODO.md) for the planned work and [CHANGELOG.md](CHANGELOG.md) for
 the release history.
