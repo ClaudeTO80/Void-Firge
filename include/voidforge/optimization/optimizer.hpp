@@ -3,6 +3,7 @@
 /// @brief Density-based SIMP optimizer driven by Optimality Criteria (OC).
 
 #include "simp/data/evaluator.hpp"
+#include "voidforge/export.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -47,7 +48,7 @@ struct StepReport {
 /// @param problem The problem the result belongs to.
 /// @param result The persisted optimization result.
 /// @return A checkpoint with one density per mesh element.
-OptimizerCheckpoint checkpointFromResult(const simp::data::OptimizationProblem& problem,
+VOIDFORGE_OPTIMIZATION_API OptimizerCheckpoint checkpointFromResult(const simp::data::OptimizationProblem& problem,
                                          const simp::data::OptimizationResult& result);
 
 /// @brief Density-based SIMP optimizer using compliance sensitivities and Optimality Criteria.
@@ -66,7 +67,7 @@ OptimizerCheckpoint checkpointFromResult(const simp::data::OptimizationProblem& 
 ///     if (!step.successful || step.converged) break;
 /// }
 /// @endcode
-class SimpOptimizer {
+class VOIDFORGE_OPTIMIZATION_API SimpOptimizer {
 public:
     /// @brief Validates the problem and prepares the optimizer state.
     ///

@@ -4,6 +4,7 @@
 #pragma once
 
 #include <voidforge/json/codec.hpp>
+#include <voidforge/export.hpp>
 #include <cstdint>
 #include <filesystem>
 #include <string>
@@ -23,19 +24,19 @@ struct FileOperationResult {
 /// MoveFileExW(MOVEFILE_REPLACE_EXISTING) on Windows. A failed write never deletes
 /// the existing destination. Use one writer per destination path.
 /// @{
-FileOperationResult writeProblemFile(const std::filesystem::path&, const data::OptimizationProblem&);
-FileOperationResult writeRequestFile(const std::filesystem::path&, const data::EvaluationRequest&);
-FileOperationResult writeEvaluationFile(const std::filesystem::path&, const data::FEMEvaluation&);
-FileOperationResult writeResultFile(const std::filesystem::path&, const data::OptimizationResult&);
+VOIDFORGE_JSON_API FileOperationResult writeProblemFile(const std::filesystem::path&, const data::OptimizationProblem&);
+VOIDFORGE_JSON_API FileOperationResult writeRequestFile(const std::filesystem::path&, const data::EvaluationRequest&);
+VOIDFORGE_JSON_API FileOperationResult writeEvaluationFile(const std::filesystem::path&, const data::FEMEvaluation&);
+VOIDFORGE_JSON_API FileOperationResult writeResultFile(const std::filesystem::path&, const data::OptimizationResult&);
 /// @}
 
 /// @name File reads
 /// Reads reject files larger than maxBytes before parsing (default 256 MiB).
 /// @{
-DecodeResult<data::OptimizationProblem> readProblemFile(const std::filesystem::path&, std::uintmax_t maxBytes = 256u * 1024u * 1024u);
-DecodeResult<data::EvaluationRequest> readRequestFile(const std::filesystem::path&, std::uintmax_t maxBytes = 256u * 1024u * 1024u);
-DecodeResult<data::FEMEvaluation> readEvaluationFile(const std::filesystem::path&, std::uintmax_t maxBytes = 256u * 1024u * 1024u);
-DecodeResult<data::OptimizationResult> readResultFile(const std::filesystem::path&, std::uintmax_t maxBytes = 256u * 1024u * 1024u);
+VOIDFORGE_JSON_API DecodeResult<data::OptimizationProblem> readProblemFile(const std::filesystem::path&, std::uintmax_t maxBytes = 256u * 1024u * 1024u);
+VOIDFORGE_JSON_API DecodeResult<data::EvaluationRequest> readRequestFile(const std::filesystem::path&, std::uintmax_t maxBytes = 256u * 1024u * 1024u);
+VOIDFORGE_JSON_API DecodeResult<data::FEMEvaluation> readEvaluationFile(const std::filesystem::path&, std::uintmax_t maxBytes = 256u * 1024u * 1024u);
+VOIDFORGE_JSON_API DecodeResult<data::OptimizationResult> readResultFile(const std::filesystem::path&, std::uintmax_t maxBytes = 256u * 1024u * 1024u);
 /// @}
 
 /// @name Checkpoints
@@ -46,11 +47,11 @@ DecodeResult<data::OptimizationResult> readResultFile(const std::filesystem::pat
 /// SimpOptimizer::restore(). The file does not store the optimizer's internal state.
 /// @{
 /// @brief Writes a checkpoint after validating the result against the problem.
-FileOperationResult writeCheckpoint(const std::filesystem::path&,
+VOIDFORGE_JSON_API FileOperationResult writeCheckpoint(const std::filesystem::path&,
                                     const data::OptimizationResult&,
                                     const data::OptimizationProblem&);
 /// @brief Reads a checkpoint and checks its problem identity and validity.
-DecodeResult<data::OptimizationResult> readCheckpoint(
+VOIDFORGE_JSON_API DecodeResult<data::OptimizationResult> readCheckpoint(
     const std::filesystem::path&, const data::OptimizationProblem&,
     std::uintmax_t maxBytes = 256u * 1024u * 1024u);
 /// @}

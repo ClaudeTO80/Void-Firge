@@ -4,6 +4,7 @@
 #pragma once
 
 #include <voidforge/data/contract.hpp>
+#include "voidforge/export.hpp"
 #include <string>
 #include <utility>
 
@@ -27,16 +28,16 @@ struct DecodeResult {
 
 /// @brief Encodes an optimization problem.
 /// @throws std::runtime_error if a number is not finite.
-std::string encode(const data::OptimizationProblem& value);
+VOIDFORGE_JSON_API std::string encode(const data::OptimizationProblem& value);
 /// @brief Encodes an evaluation request.
 /// @throws std::runtime_error if a number is not finite.
-std::string encode(const data::EvaluationRequest& value);
+VOIDFORGE_JSON_API std::string encode(const data::EvaluationRequest& value);
 /// @brief Encodes a FEM evaluation.
 /// @throws std::runtime_error if a number is not finite.
-std::string encode(const data::FEMEvaluation& value);
+VOIDFORGE_JSON_API std::string encode(const data::FEMEvaluation& value);
 /// @brief Encodes an optimization result.
 /// @throws std::runtime_error if a number is not finite.
-std::string encode(const data::OptimizationResult& value);
+VOIDFORGE_JSON_API std::string encode(const data::OptimizationResult& value);
 /// @}
 
 /// @name Decoding
@@ -46,13 +47,13 @@ std::string encode(const data::OptimizationResult& value);
 /// Decoding does not run semantic validation: call data::validate() afterwards.
 /// @{
 /// @brief Decodes an optimization problem document.
-DecodeResult<data::OptimizationProblem> decodeOptimizationProblem(const std::string& json);
+VOIDFORGE_JSON_API DecodeResult<data::OptimizationProblem> decodeOptimizationProblem(const std::string& json);
 /// @brief Decodes an evaluation request document.
-DecodeResult<data::EvaluationRequest> decodeEvaluationRequest(const std::string& json);
+VOIDFORGE_JSON_API DecodeResult<data::EvaluationRequest> decodeEvaluationRequest(const std::string& json);
 /// @brief Decodes a FEM evaluation document.
-DecodeResult<data::FEMEvaluation> decodeFEMEvaluation(const std::string& json);
+VOIDFORGE_JSON_API DecodeResult<data::FEMEvaluation> decodeFEMEvaluation(const std::string& json);
 /// @brief Decodes an optimization result document.
-DecodeResult<data::OptimizationResult> decodeOptimizationResult(const std::string& json);
+VOIDFORGE_JSON_API DecodeResult<data::OptimizationResult> decodeOptimizationResult(const std::string& json);
 /// @}
 
 } // namespace voidforge::json
