@@ -1,0 +1,135 @@
+# Void Forge
+
+Void Forge is a solver-independent C++17 library for topology optimization.
+SIMP with Optimality Criteria (OC) is the first supported method. The data
+contract, validation and optimizer do not depend on any CAE framework or FEM
+solver: a solver adapter translates the public structures to and from its own
+format and maps results back to persistent IDs.
+
+**Status:** version 0.1.0, experimental. The API may change before 1.0.
+
+## Features
+
+- Versioned data contract (`simp::data`): mesh, materials, design domain,
+  SIMP law, optimization settings, evaluation requests, FEM evaluations and
+  optimization results. IDs are persistent and never array offsets.
+- Validation of problems, requests, evaluations and results, with identity and
+  revision checks on both sides of the FEM boundary.
+- Optional JSON transport with no third-party dependency: 64-bit IDs are kept
+  as integer tokens; duplicate keys, excessive nesting and non-finite numbers
+  are rejected.
+- Typed file exchange (problem, request, evaluation, result, checkpoint) with a
+  size limit on reads and temporary-file-plus-rename writes.
+- SIMP optimizer: penalized stiffness interpolation, density bounds, move
+  limits, a global volume-fraction constraint, centroid-distance sensitivity
+  filter (spatial hash) and an optional density filter.
+- In-memory optimizer checkpoint and restore with identity, revision and
+  consistency checks.
+
+## Requirements
+
+- CMake 3.20 or newer
+- A C++17 compiler (GCC, Clang or MSVC)
+
+No Eigen, Boost, TBB, OpenMP, JSON library or solver SDK is required.
+
+## Build
+
+```sh
+cmake -S . -B build -DVOIDFORGE_BUILD_TESTS=ON
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
+```
+
+Visual Studio 2022 (x64):
+
+```powershell
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
+```
+
+Options:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `VOIDFORGE_BUILD_TESTS` | `ON` | Build and register the test executables |
+| `VOIDFORGE_BUILD_EXAMPLES` | `ON` | Build the examples |
+
+## Install and use from CMake
+
+```sh
+cmake --install build --prefix /path/to/prefix
+```
+
+```cmake
+find_package(VoidForge 0.1 CONFIG REQUIRED)
+target_link_libraries(my_app PRIVATE VoidForge::optimization VoidForge::json)
+```
+
+## Targets
+
+| Target | Contents | Dependencies |
+|---|---|---|
+| `VoidForge::data-contract` | Data model, validation, evaluator session | none |
+| `VoidForge::json` | JSON codec and file exchange | `data-contract` |
+| `VoidForge::optimization` | SIMP/OC optimizer | `data-contract` |
+
+Public headers:
+
+- `<voidforge/data/contract.hpp>`
+- `<voidforge/json/codec.hpp>`, `<voidforge/json/exchange.hpp>`
+- `<voidforge/optimization/optimizer.hpp>`
+- `<voidforge/version.hpp>`
+
+The older `<simp/data/contract.hpp>` include remains available for source
+compatibility.
+
+## Quick example
+
+```cpp
+#include <voidforge/optimization/optimizer.hpp>
+
+voidforge::optimization::SimpOptimizer optimizer;
+auto validation = optimizer.initialize(problem);
+if (!validation) { /* inspect validation.issues */ }
+
+while (optimizer.result().status == simp::data::OptimizationStatus::Running) {
+    simp::data::EvaluationRequest request = optimizer.request();
+    simp::data::FEMEvaluation evaluation = runMyFemSolver(request); // your adapter
+    auto step = optimizer.update(evaluation);
+    if (!step.successful) { /* step.diagnostic */ break; }
+    if (step.converged) break;
+}
+```
+
+`runMyFemSolver` is yours to write. It must return one compliance response and
+one `dCompliance_dDensity` per design element, keyed by `ElementId`, and echo
+the request's problem UID, revision, design revision and iteration.
+
+A deterministic synthetic example is in `examples/end_to_end.cpp`. It is not a
+finite-element solver.
+
+## Documentation
+
+- [docs/DATA_CONTRACT.md](docs/DATA_CONTRACT.md): data model and responsibility boundary
+- [docs/JSON_TRANSPORT.md](docs/JSON_TRANSPORT.md): JSON envelope and rules
+- [docs/FILE_EXCHANGE.md](docs/FILE_EXCHANGE.md): file operations and atomicity
+- [docs/SIMP_OPTIMIZER.md](docs/SIMP_OPTIMIZER.md): method, solver cycle, filters, limitations
+- [docs/OPTIMIZER_CHECKPOINT.md](docs/OPTIMIZER_CHECKPOINT.md): in-memory checkpoint and restore
+
+## Limitations
+
+- Single compliance objective and one global volume-fraction constraint.
+- OC only; no MMA, no stress or displacement constraints, no local volume constraints.
+- The caller must ensure FEM sensitivities correspond to the requested design.
+  The contract checks identity, revisions and IDs but cannot verify solver mathematics.
+- The density filter is O(n²) in the number of design elements.
+- Durable file-based restart of optimizer internals is not implemented.
+
+See [TODO.md](TODO.md) for the planned work and [CHANGELOG.md](CHANGELOG.md) for
+the release history.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
